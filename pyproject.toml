@@ -6,7 +6,13 @@ readme = "README.md"
 license = "MIT"
 authors = [{ name = "Vladislav Moiseenkov" }]
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "joblib>=1.4",
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "scikit-learn>=1.6",
+    "scipy>=1.13",
+]
 
 [dependency-groups]
 dev = [
@@ -20,6 +26,10 @@ eda = [
     "matplotlib>=3.10",
     "nbconvert>=7.16",
     "pandas>=3.0",
+]
+train = [
+    "matplotlib>=3.10",
+    "shap>=0.48",
 ]
 
 [build-system]
@@ -79,6 +89,12 @@ python_version = "3.11"
 strict = true
 mypy_path = "src"
 files = ["src", "tests"]
+
+# У этих библиотек нет типов или они не стоят в окружении pre-commit: считаем их Any
+[[tool.mypy.overrides]]
+module = ["joblib.*", "matplotlib.*", "numpy.*", "pandas.*", "scipy.*", "shap.*", "sklearn.*"]
+follow_imports = "skip"
+ignore_missing_imports = true
 
 # ---------- pytest ----------
 

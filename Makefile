@@ -3,7 +3,7 @@ BIN := $(VENV)/bin
 DATA_URL := https://m4d.iti.gr/wp-content/uploads/2024/04/web_bot_detection_dataset.zip
 DATA_DIR := data/raw/web_bot_detection_dataset
 
-.PHONY: install lint format typecheck test check data eda clean
+.PHONY: install lint format typecheck test check data eda train clean
 
 install:  ## окружение + dev-зависимости + git-хуки
 	python3 -m venv $(VENV)
@@ -37,6 +37,10 @@ data:  ## скачать открытый датасет в data/raw (в git н�
 eda:  ## выполнить ноутбук EDA: графики в reports/figures, копия с выводами в build/
 	$(BIN)/pip install --quiet --group eda
 	$(BIN)/jupyter nbconvert --to notebook --execute --output-dir build notebooks/01_eda.ipynb
+
+train:  ## обучить бейзлайны и модель: reports/metrics.json, графики, models/base_model.joblib
+	$(BIN)/pip install --quiet --group train
+	$(BIN)/python -m bot_detector.experiments
 
 clean:
 	rm -rf .ruff_cache .mypy_cache .pytest_cache build dist *.egg-info
