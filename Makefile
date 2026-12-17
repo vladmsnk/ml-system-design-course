@@ -59,8 +59,8 @@ load:  ## нагрузочный тест против HOST (USERS, DURATION), C
 	mkdir -p reports/load
 	$(BIN)/locust -f load/locustfile.py --headless -u $(USERS) -r $(USERS) -t $(DURATION) -H $(HOST) --csv reports/load/u$(USERS) --only-summary
 
-docker-build:  ## образ сервиса без модели внутри
-	docker build -t bot-detector:latest .
+docker-build:  ## образ сервиса без модели внутри, scikit-learn той же версии, что в .venv
+	docker build --build-arg SKLEARN_VERSION=$$($(BIN)/python -c "import sklearn; print(sklearn.__version__)") -t bot-detector:latest .
 
 docker-run:  ## сервис в контейнере, модель монтируется из ./models
 	docker run --rm -p 8000:8000 -v $(PWD)/models:/app/models:ro -e MODEL_PATH=/app/$(MODEL) bot-detector:latest

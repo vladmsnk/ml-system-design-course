@@ -19,6 +19,7 @@ from typing import Any, Literal
 import joblib
 import numpy as np
 import pandas as pd
+import sklearn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -44,17 +45,19 @@ class Scorer:
     features: list[str]
     threshold: float
 
-    @classmethod
-    def load(cls, path: Path) -> "Scorer":
-        bundle = joblib.load(path)
-        return cls(bundle["model"], list(bundle["features"]), float(bundle["threshold"]))
+    def score(self, session: Session) -> tuple[float, bool]:
+        """Вероятность бота и флаг, были ли в сессии движения мыши."""
+        features = session_features(session)
+        row = pd.DataFrame([features])[self.features]
+        return float(self.model.predict_proba(row)[0, 1]), bool(features["has_mouse"])
 
-    def score(self, session: Session) -> float:
-        row = pd.DataFrame([session_features(session)])[self.features]
-        return float(self.model.predict_proba(row)[0, 1])
+    def action(self, probability: float, *, has_mouse: bool = True) -> Action:
+        """Сессию без мыши не блокируем, самое строгое для неё это проверка.
 
-    def action(self, probability: float) -> Action:
-        if probability > self.threshold:
+        В обучающих данных у всех сессий была мышь, поэтому скор без неё ничего не значит,
+        а человек без мыши не должен попадать под блок (раздел 1.2 дизайн-документа).
+        """
+        if probability > self.threshold and has_mouse:
             return "block"
         if probability > self.threshold * CHALLENGE_SHARE:
             return "challenge"
@@ -104,6 +107,7 @@ class ScoreResponse(BaseModel):
     session_id: str
     bot_probability: float
     action: Action
+    has_mouse: bool
     threshold: float
     latency_ms: float
 
@@ -112,12 +116,31 @@ def model_path() -> Path:
     return Path(os.environ.get("MODEL_PATH", str(DEFAULT_MODEL_PATH)))
 
 
+def load_scorer(path: Path) -> tuple[Scorer | None, str]:
+    """Модель и пустая строка, либо None и причина, по которой сервис не готов.
+
+    Файл joblib читаем только той версией scikit-learn, на которой модель обучили:
+    в другой версии он может загрузиться, но предсказывать иначе.
+    """
+    if not path.exists():
+        return None, f"model file not found: {path}"
+    bundle = joblib.load(path)
+    trained_with = bundle.get("sklearn_version")
+    if trained_with is None:
+        log.warning("В файле модели нет версии scikit-learn, проверить совместимость нельзя")
+    elif trained_with != sklearn.__version__:
+        return None, (
+            f"model was trained with scikit-learn {trained_with}, "
+            f"the service has {sklearn.__version__}"
+        )
+    return Scorer(bundle["model"], list(bundle["features"]), float(bundle["threshold"])), ""
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    path = model_path()
-    app.state.scorer = Scorer.load(path) if path.exists() else None
+    app.state.scorer, app.state.not_ready_reason = load_scorer(model_path())
     if app.state.scorer is None:
-        log.warning("Модель не найдена: %s. Сначала make train", path)
+        log.error("Сервис не готов: %s", app.state.not_ready_reason)
     yield
 
 
@@ -134,7 +157,7 @@ async def invalid_request(_: Request, error: RequestValidationError) -> JSONResp
 def scorer() -> Scorer:
     loaded: Scorer | None = app.state.scorer
     if loaded is None:
-        raise HTTPException(status_code=503, detail="model is not loaded")
+        raise HTTPException(status_code=503, detail=app.state.not_ready_reason)
     return loaded
 
 
@@ -156,11 +179,12 @@ def score(request: ScoreRequest) -> ScoreResponse:
     """Скор одной сессии. Синхронный обработчик: FastAPI выполнит его в пуле потоков."""
     loaded = scorer()
     start = time.perf_counter()
-    probability = loaded.score(request.to_session())
+    probability, has_mouse = loaded.score(request.to_session())
     return ScoreResponse(
         session_id=request.session_id,
         bot_probability=probability,
-        action=loaded.action(probability),
+        action=loaded.action(probability, has_mouse=has_mouse),
+        has_mouse=has_mouse,
         threshold=loaded.threshold,
         latency_ms=(time.perf_counter() - start) * 1000,
     )

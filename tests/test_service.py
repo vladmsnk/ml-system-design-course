@@ -93,3 +93,27 @@ def test_not_ready_without_model(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 def test_action_thresholds(probability: float, action: str) -> None:
     scorer = service.Scorer(model=None, features=[], threshold=0.5)
     assert scorer.action(probability) == action
+
+
+def test_session_without_mouse_is_never_blocked() -> None:
+    scorer = service.Scorer(model=None, features=[], threshold=0.5)
+    assert scorer.action(0.99, has_mouse=False) == "challenge"
+    assert scorer.action(0.99, has_mouse=True) == "block"
+
+
+def test_response_reports_missing_mouse(client: TestClient) -> None:
+    body = client.post("/v1/score", json={**HUMAN_SESSION, "mouse": []}).json()
+    assert body["has_mouse"] is False
+    assert body["action"] != "block"
+
+
+def test_model_from_other_sklearn_version_is_not_loaded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "old.joblib"
+    joblib.dump({**demo_model.build(), "sklearn_version": "0.0.1"}, path)
+    monkeypatch.setenv("MODEL_PATH", str(path))
+    with TestClient(service.app) as test_client:
+        response = test_client.get("/ready")
+        assert response.status_code == 503
+        assert "0.0.1" in response.json()["detail"]

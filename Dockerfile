@@ -11,9 +11,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 RUN pip install --upgrade pip && useradd --create-home --uid 1000 app
 
+# Та же версия scikit-learn, что при обучении: make docker-build берёт её из .venv.
+# С другой версией сервис не загрузит модель и не станет готов (/ready 503)
+ARG SKLEARN_VERSION
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
-RUN pip install --group serve .
+RUN pip install --group serve . ${SKLEARN_VERSION:+scikit-learn==$SKLEARN_VERSION}
 
 USER app
 EXPOSE 8000

@@ -11,6 +11,7 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
+import sklearn
 from sklearn.calibration import CalibratedClassifierCV
 
 from bot_detector import models
@@ -44,7 +45,12 @@ def build() -> dict[str, object]:
     table, bot = synthetic_table()
     model = CalibratedClassifierCV(models.boosting(), method="isotonic", cv=models.FOLDS)
     model.fit(table, bot)
-    return {"model": model, "features": list(MODEL_FEATURES), "threshold": 0.5}
+    return {
+        "model": model,
+        "features": list(MODEL_FEATURES),
+        "threshold": 0.5,
+        "sklearn_version": sklearn.__version__,
+    }
 
 
 def main() -> None:
