@@ -19,8 +19,10 @@ from typing import Any, Literal
 import joblib
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field, FiniteFloat
 
 from bot_detector.dataset import Session
 from bot_detector.features import session_features
@@ -60,22 +62,26 @@ class Scorer:
 
 
 class MouseEvent(BaseModel):
-    t: float = Field(description="время в миллисекундах с 1970 года")
-    x: float
-    y: float
+    t: FiniteFloat = Field(description="время в миллисекундах с 1970 года")
+    x: FiniteFloat
+    y: FiniteFloat
 
 
 class ScoreRequest(BaseModel):
+    """События одной сессии. NaN и Infinity не принимаем: с ними признаки получаются пустыми."""
+
     session_id: str = Field(min_length=1, max_length=128)
     user_agent: str = Field(default="", max_length=1024)
-    page_times: list[float] = Field(
+    page_times: list[FiniteFloat] = Field(
         min_length=1, max_length=MAX_EVENTS, description="просмотры страниц, секунды с 1970 года"
     )
-    request_times: list[float] | None = Field(
+    request_times: list[FiniteFloat] | None = Field(
         default=None, max_length=MAX_EVENTS, description="все запросы; по умолчанию page_times"
     )
     mouse: list[MouseEvent] = Field(default_factory=list, max_length=MAX_EVENTS)
-    clicks: list[float] = Field(default_factory=list, max_length=MAX_EVENTS)
+    clicks: list[FiniteFloat] = Field(
+        default_factory=list, max_length=MAX_EVENTS, description="клики, миллисекунды с 1970 года"
+    )
 
     def to_session(self) -> Session:
         return Session(
@@ -116,6 +122,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Bot Detector", version="0.1.0", lifespan=lifespan)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(_: Request, error: RequestValidationError) -> JSONResponse:
+    """Ответ 422 без присланных значений: в них может быть NaN, а сессия весит мегабайты."""
+    details = [{"loc": item["loc"], "msg": item["msg"]} for item in error.errors()]
+    return JSONResponse(status_code=422, content={"detail": details})
 
 
 def scorer() -> Scorer:

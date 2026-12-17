@@ -57,6 +57,28 @@ def test_empty_session_is_rejected(client: TestClient) -> None:
     assert client.post("/v1/score", json={**HUMAN_SESSION, "page_times": []}).status_code == 422
 
 
+@pytest.mark.parametrize("value", ["NaN", "Infinity", "-Infinity"])
+def test_non_finite_times_are_rejected(client: TestClient, value: str) -> None:
+    body = f'{{"session_id": "s1", "page_times": [1700000000, {value}]}}'
+    response = client.post("/v1/score", content=body, headers={"content-type": "application/json"})
+    assert response.status_code == 422
+
+
+def test_bot_scores_above_human(client: TestClient) -> None:
+    """Признаки доходят до модели в нужном порядке: ровный бот получает скор выше человека."""
+    bot = {
+        "session_id": "bot",
+        "page_times": [1_700_000_000.0 + i * 1.5 for i in range(15)],
+        "mouse": [
+            {"t": 1_700_000_000_000.0 + i * 16, "x": 500.0 + 5 * i, "y": 400.0 + 3 * i}
+            for i in range(300)
+        ],
+    }
+    bot_score = client.post("/v1/score", json=bot).json()["bot_probability"]
+    human_score = client.post("/v1/score", json=HUMAN_SESSION).json()["bot_probability"]
+    assert bot_score > human_score
+
+
 def test_not_ready_without_model(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("MODEL_PATH", str(tmp_path / "missing.joblib"))
     with TestClient(service.app) as test_client:

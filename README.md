@@ -74,7 +74,7 @@ make train     # обучает бейзлайны и модель, пересч
 ```bash
 make serve                       # сервис на :8000 с models/base_model.joblib
 make docker-build docker-run     # то же самое в Docker
-make load USERS=50               # нагрузочный тест Locust на 60 с, CSV в reports/load/
+make load USERS=50               # нагрузочный тест Locust на 60 с (DURATION=40s короче), CSV в reports/load/
 make demo-model                  # модель-заглушка, если датасета нет: make serve MODEL=models/demo_model.joblib
 ```
 

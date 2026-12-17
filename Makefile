@@ -44,6 +44,7 @@ train:  ## обучить бейзлайны и модель: reports/metrics.js
 
 MODEL ?= models/base_model.joblib
 USERS ?= 50
+DURATION ?= 60s
 HOST ?= http://localhost:8000
 WORKERS ?= 3
 
@@ -53,10 +54,10 @@ demo-model:  ## модель-заглушка на случайных призн
 serve:  ## поднять сервис скоринга локально на :8000
 	OMP_NUM_THREADS=1 MODEL_PATH=$(MODEL) $(BIN)/uvicorn bot_detector.service:app --host 0.0.0.0 --port 8000 --workers $(WORKERS)
 
-load:  ## нагрузочный тест на 60 с против HOST, CSV в reports/load/
+load:  ## нагрузочный тест против HOST (USERS, DURATION), CSV в reports/load/
 	$(BIN)/pip install --quiet --group load
 	mkdir -p reports/load
-	$(BIN)/locust -f load/locustfile.py --headless -u $(USERS) -r $(USERS) -t 60s -H $(HOST) --csv reports/load/u$(USERS) --only-summary
+	$(BIN)/locust -f load/locustfile.py --headless -u $(USERS) -r $(USERS) -t $(DURATION) -H $(HOST) --csv reports/load/u$(USERS) --only-summary
 
 docker-build:  ## образ сервиса без модели внутри
 	docker build -t bot-detector:latest .
