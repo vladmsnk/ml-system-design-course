@@ -69,6 +69,20 @@ make train     # обучает бейзлайны и модель, пересч
 
 Датасет: [Web Bot Detection Dataset](https://m4d.iti.gr/web-bot-detection-dataset/) (Iliou et al., 2021).
 
+Сервис скоринга и нагрузка (подробнее в [разделе 4 дизайн-документа](docs/ml_system_design_doc.md#4-внедрение)):
+
+```bash
+make serve                       # сервис на :8000 с models/base_model.joblib
+make docker-build docker-run     # то же самое в Docker
+make load USERS=50               # нагрузочный тест Locust на 60 с (DURATION=40s короче), CSV в reports/load/
+make demo-model                  # модель-заглушка, если датасета нет: make serve MODEL=models/demo_model.joblib
+```
+
+```bash
+curl -X POST localhost:8000/v1/score -H 'content-type: application/json' \
+  -d '{"session_id": "s1", "page_times": [1700000000, 1700000030, 1700000095]}'
+```
+
 С [uv](https://docs.astral.sh/uv/) так:
 
 ```bash
@@ -95,7 +109,8 @@ uv run pre-commit install
 |---|---|---|---|
 | 1 | Сетап репозитория, дизайн-документ | `hw_1` | принято |
 | 2 | EDA и этапы решения задачи в дизайн-документе | `hw_2` | принято |
-| 3 | Бейзлайны, основная модель и подготовка пилота | `hw_3` | на ревью |
+| 3 | Бейзлайны, основная модель и подготовка пилота | `hw_3` | принято |
+| 4 | Сервис скоринга, нагрузочный тест и раздел «Внедрение» | `hw_4` | на ревью |
 
 ## Лицензия
 
