@@ -69,6 +69,20 @@ make train     # обучает бейзлайны и модель, пересч
 
 Датасет: [Web Bot Detection Dataset](https://m4d.iti.gr/web-bot-detection-dataset/) (Iliou et al., 2021).
 
+Сервис скоринга и нагрузка (подробнее в [разделе 4 дизайн-документа](docs/ml_system_design_doc.md#4-внедрение)):
+
+```bash
+make serve                       # сервис на :8000 с models/base_model.joblib
+make docker-build docker-run     # то же самое в Docker
+make load USERS=50               # нагрузочный тест Locust на 60 с, CSV в reports/load/
+make demo-model                  # модель-заглушка, если датасета нет: make serve MODEL=models/demo_model.joblib
+```
+
+```bash
+curl -X POST localhost:8000/v1/score -H 'content-type: application/json' \
+  -d '{"session_id": "s1", "page_times": [1700000000, 1700000030, 1700000095]}'
+```
+
 С [uv](https://docs.astral.sh/uv/) так:
 
 ```bash
