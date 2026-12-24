@@ -18,6 +18,7 @@ from typing import Any
 import joblib
 import numpy as np
 import pandas as pd
+import sklearn
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.metrics import log_loss
 from sklearn.model_selection import KFold, cross_val_predict
@@ -315,6 +316,7 @@ def main() -> None:
             "model": extras["model"],
             "features": list(MODEL_FEATURES),
             "threshold": results["by_phase"]["boosting"]["threshold"],
+            "sklearn_version": sklearn.__version__,
         },
         args.models / "base_model.joblib",
     )

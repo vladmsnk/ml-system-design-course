@@ -37,7 +37,7 @@ repos:
     hooks:
       - id: mypy
         files: ^(src|tests)/
-        additional_dependencies: [pytest]
+        additional_dependencies: [pytest, fastapi, httpx]
 
   # Чистим выводы ноутбуков: в git попадает код, а не мегабайты картинок
   - repo: https://github.com/kynan/nbstripout
